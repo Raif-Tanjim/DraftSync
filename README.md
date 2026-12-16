@@ -42,7 +42,20 @@
 
 ## How to Run Locally
 
-1. **Clone the repository**
+1. **Clone, install, and start the app:**
    ```bash
    git clone [https://github.com/Raif-Tanjim/draftsync.git](https://github.com/Raif-Tanjim/draftsync.git)
    cd draftsync
+   npm install
+   npx prisma generate
+   npx prisma db push
+   npm run dev
+
+
+   Add your database URL:
+2. **Before running npx prisma db push, create a .env file in the root folder with your PostgreSQL connection string:
+
+      DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
+
+3. **Open in browser:
+Go to http://localhost:3000. Starter accounts and sample documents load automatically.
