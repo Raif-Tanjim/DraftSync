@@ -43,7 +43,8 @@ import {
   getFileExtension,
   isImageExtension,
   validateImportFile,
-} from '@/lib/file-import';
+} from '@/lib/file-validation';
+import { extractHtmlFromImageClient } from '@/lib/client-ocr';
 import {
   convertHtmlToMarkdown,
   generateDocxBlob,
@@ -707,10 +708,19 @@ export function DocumentEditorClient({
     }
 
     const ext = getFileExtension(file.name);
+    const isImage = isImageExtension(ext);
     setInsertingLabel(
-      isImageExtension(ext) ? 'Scanning image text (OCR)...' : 'Importing document...'
+      isImage ? 'Extracting text from image (OCR)...' : 'Importing document...'
     );
     try {
+      if (isImage) {
+        const html = await extractHtmlFromImageClient(file, (pct) => {
+          setInsertingLabel(`Extracting text from image (OCR ${pct}%)...`);
+        });
+        editor.chain().focus().insertContent(html).run();
+        return;
+      }
+
       const formData = new FormData();
       formData.append('file', file);
       const res = await fetch('/api/documents/import?mode=extract', {
@@ -723,8 +733,8 @@ export function DocumentEditorClient({
         return;
       }
       editor.chain().focus().insertContent(data.html).run();
-    } catch {
-      setErrorMsg('Network error while importing file.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while importing file.');
     } finally {
       setInsertingLabel(null);
       if (insertFileInputRef.current) {

@@ -19,7 +19,13 @@ import {
   Users,
 } from 'lucide-react';
 import { DOCUMENT_TEMPLATES, type DocumentTemplateId } from '@/lib/templates';
-import { isImageExtension, getFileExtension, validateImportFile } from '@/lib/file-import';
+import {
+  deriveTitleFromFilename,
+  getFileExtension,
+  isImageExtension,
+  validateImportFile,
+} from '@/lib/file-validation';
+import { extractHtmlFromImageClient } from '@/lib/client-ocr';
 import { IconPickerPopover } from './IconPickerPopover';
 import { RelativeTime } from './RelativeTime';
 
@@ -149,10 +155,33 @@ export function DashboardClient({
     }
 
     const ext = getFileExtension(file.name);
+    const isImage = isImageExtension(ext);
     setImportingLabel(
-      isImageExtension(ext) ? 'Scanning image text (OCR)...' : 'Importing document...'
+      isImage ? 'Extracting text from image (OCR)...' : 'Importing document...'
     );
     try {
+      if (isImage) {
+        const html = await extractHtmlFromImageClient(file, (pct) => {
+          setImportingLabel(`Extracting text from image (OCR ${pct}%)...`);
+        });
+        const res = await fetch('/api/documents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: deriveTitleFromFilename(file.name),
+            content: html,
+            icon: '🖼️',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setErrorMsg(data.error ?? 'Failed to save OCR document.');
+          return;
+        }
+        router.push(`/docs/${data.document.id}`);
+        return;
+      }
+
       const formData = new FormData();
       formData.append('file', file);
       const res = await fetch('/api/documents/import', {
@@ -165,8 +194,8 @@ export function DashboardClient({
         return;
       }
       router.push(`/docs/${data.document.id}`);
-    } catch {
-      setErrorMsg('Network error while importing file.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Network error while importing file.');
     } finally {
       setImportingLabel(null);
       if (fileInputRef.current) {

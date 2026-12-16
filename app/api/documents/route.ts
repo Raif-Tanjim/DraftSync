@@ -121,11 +121,13 @@ export async function POST(request: Request) {
 
     const title = parsed.data.title ?? template.defaultTitle;
     const content = parsed.data.content ?? template.content;
+    const icon = parsed.data.icon ?? '📄';
 
     const document = await prisma.document.create({
       data: {
         title,
         content,
+        icon,
         ownerId: activeUser.id,
         lastEditedById: activeUser.id,
         versions: {

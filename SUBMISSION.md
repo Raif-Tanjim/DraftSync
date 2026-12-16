@@ -1,24 +1,26 @@
-# Submission — DraftSync
+﻿# Assignment Submission — DraftSync
 
-- **Live Vercel URL:** [PASTE_LIVE_VERCEL_URL_HERE]
-- **Loom Walkthrough Video:** [PASTE_LOOM_VIDEO_URL_HERE]
+- **Project Name:** DraftSync (Collaborative Document Editor)
+- **Candidate:** Raif Tanjim (`raief.tanjim@gmail.com`)
+- **Live Product URL:** https://draft-sync-mu.vercel.app
+- **GitHub Repository:** https://github.com/Raif-Tanjim/draftsync
 
----
+## Included Deliverables
+1. `source-code/` — Complete Next.js + TypeScript + Prisma codebase
+2. `README.md` — Product overview, supported file types (5 MB max), and local setup/run instructions
+3. `ARCHITECTURE.md` — Architecture overview, scope tradeoffs, and roadmap
+4. `AI_WORKFLOW.md` — AI tools used, acceleration areas, rejected/changed AI outputs, and verification
+5. `SUBMISSION.md` — This submission manifest and test account guide
+6. `LIVE_URL.txt` — Live Vercel deployment URL (`https://draft-sync-mu.vercel.app`)
+7. `WALKTHROUGH_VIDEO_URL.txt` — Link to the 3–5 minute walkthrough video
 
-## Implemented Highlights
+## Test Accounts (No Password Required)
+Open **https://draft-sync-mu.vercel.app** and use the **Team Switcher** in the bottom-left sidebar:
+- **Alice Chen** (`alice@draftsync.io`) — Document Owner
+- **Bob Rivera** (`bob@draftsync.io`) — Collaborator (Editor / Viewer)
+- **Priya Nair** (`priya@draftsync.io`) — Collaborator
 
-- **Collaborative Workspace & RBAC:** Multi-user team switcher (`httpOnly` cookie) with dynamic team member creation (`POST /api/users`), inline email invites (`POST /api/documents/[id]/share`), and strict `OWNER` / `EDITOR` / `VIEWER` server-side authorization.
-- **Rich-Text Tiptap Editor:** Formatting toolbar, `/` slash commands, floating `BubbleMenu`, task checklists, code blocks, live collaborator presence pills, 2s live sync polling, `409 Conflict` resolution, version history with 1-click restore, and text-anchored review comments.
-- **Non-Destructive Auto-Correct & Grammar (`Auto-Correct: ON / OFF`):** ProseMirror `appendTransaction` plugin with `Typo("en_US")` dictionary fallback, contextual grammar rules (`go at`→`go to`, `should of`→`should have`, `a`/`an` agreement), and sentence capitalization.
-- **Multi-Format Import & Export:**
-  - **Import (up to 5 MB):** `.txt`, `.md`, `.docx` (`mammoth`), `.pdf` (`unpdf`), and image OCR (`.png`, `.jpg`, `.jpeg`, `.webp` via `tesseract.js`).
-  - **Export:** Markdown (`.md`), Word (`.docx`), and print-ready PDF (`.pdf`).
-- **Keyless TL;DR & Key Takeaways:** Deterministic server-side extraction of summary sentences and action items with 1-click insertion into the document.
-
----
-
-## Database & Deployment Setup (Supabase + Vercel)
-
-1. Paste `supabase_schema.sql` into the **Supabase SQL Editor** and run it to create all tables, indexes, and foreign keys.
-2. Set `DATABASE_URL` in **Vercel Project Environment Variables** to your Supabase PostgreSQL connection string.
-3. Deploy to Vercel — `postinstall` and `build` automatically run `prisma generate`, and the app auto-seeds starter accounts and documents on first load.
+## Scope & Completeness
+- **Working End-to-End:** Rich-text editor + `/` slash commands, auto-correct, TL;DR summary, file import (`.txt`, `.md`, `.docx`, `.pdf`, OCR images up to 5 MB), export (`.md`, `.docx`, `.pdf`), Owner/Editor/Viewer sharing, inline comments, version snapshots, and Vitest tests (`npm test`).
+- **Intentionally Scoped Out:** HTTP auto-save with `409` conflict detection instead of WebSocket CRDTs; seeded demo switcher instead of OAuth sign-up.
+- **Next 2–4 Hours:** WebSocket/Yjs live cursors, NextAuth login, and document audit logs.

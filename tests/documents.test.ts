@@ -98,12 +98,8 @@ vi.mock('unpdf', () => ({
 }));
 
 const tesseractRecognizeMock = vi.fn();
-const tesseractTerminateMock = vi.fn();
 vi.mock('tesseract.js', () => ({
-  createWorker: async () => ({
-    recognize: (...args: unknown[]) => tesseractRecognizeMock(...args),
-    terminate: () => tesseractTerminateMock(),
-  }),
+  recognize: (...args: unknown[]) => tesseractRecognizeMock(...args),
 }));
 
 vi.mock('@/lib/prisma', () => {
@@ -343,6 +339,7 @@ import { POST as aiAssist } from '@/app/api/ai/assist/route';
 import { POST as createUser } from '@/app/api/users/route';
 import { generateDocxBuffer } from '@/lib/export-doc';
 import { applyAutoCorrectToSentence, correctWordAndContext } from '@/lib/autocorrect';
+import { extractHtmlFromImageClient } from '@/lib/client-ocr';
 
 describe('Ajaia Docs API & Business Logic', () => {
   beforeEach(() => {
@@ -687,34 +684,41 @@ describe('Ajaia Docs API & Business Logic', () => {
     );
     expect(emptyPdfRes.status).toBe(400);
 
-    // Image OCR (.png) with readable text
+    // Client-side Image OCR (.png) with readable text -> saved via POST /api/documents
     tesseractRecognizeMock.mockResolvedValueOnce({
       data: { text: 'Whiteboard Notes\nShip v2 by Friday' },
     });
-    const imgForm = new FormData();
-    imgForm.append('file', new File([new Uint8Array([0x89, 0x50])], 'notes.png', { type: 'image/png' }));
-    const imgRes = await importDoc(
-      new Request('http://localhost/api/documents/import', { method: 'POST', body: imgForm })
+    const fakeImg = new File([new Uint8Array([0x89, 0x50])], 'notes.png', { type: 'image/png' });
+    const ocrHtml = await extractHtmlFromImageClient(fakeImg);
+    expect(ocrHtml).toContain('<p>Whiteboard Notes</p>');
+    expect(ocrHtml).toContain('<p>Ship v2 by Friday</p>');
+
+    const saveOcrRes = await createDoc(
+      new Request('http://localhost/api/documents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'notes', content: ocrHtml, icon: '🖼️' }),
+      })
     );
-    expect(imgRes.status).toBe(201);
-    const { document: imgDoc } = await imgRes.json();
+    expect(saveOcrRes.status).toBe(201);
+    const { document: imgDoc } = await saveOcrRes.json();
     expect(imgDoc.icon).toBe('🖼️');
     expect(imgDoc.content).toContain('<p>Whiteboard Notes</p>');
-    expect(imgDoc.content).toContain('<p>Ship v2 by Friday</p>');
 
-    // Image OCR with no readable text -> 400
+    // Client-side Image OCR with no readable text -> throws clear error
     tesseractRecognizeMock.mockResolvedValueOnce({ data: { text: '  ' } });
-    const blankImgForm = new FormData();
-    blankImgForm.append(
-      'file',
-      new File([new Uint8Array([0x89, 0x50])], 'blank.png', { type: 'image/png' })
+    const blankImg = new File([new Uint8Array([0x89, 0x50])], 'blank.png', { type: 'image/png' });
+    await expect(extractHtmlFromImageClient(blankImg)).rejects.toThrow(
+      'No readable text detected in this image.'
     );
-    const blankImgRes = await importDoc(
-      new Request('http://localhost/api/documents/import', { method: 'POST', body: blankImgForm })
+
+    // Server /api/documents/import rejects raw image uploads with 400 (must run in browser)
+    const serverImgForm = new FormData();
+    serverImgForm.append('file', fakeImg);
+    const serverImgRes = await importDoc(
+      new Request('http://localhost/api/documents/import', { method: 'POST', body: serverImgForm })
     );
-    expect(blankImgRes.status).toBe(400);
-    const blankErr = await blankImgRes.json();
-    expect(blankErr.error).toBe('No readable text detected in this image.');
+    expect(serverImgRes.status).toBe(400);
   });
 
   it('8. Dynamic User Creation: POST /api/users creates a new user and rejects duplicate emails with 409', async () => {

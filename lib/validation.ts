@@ -13,6 +13,7 @@ export const createUserSchema = z.object({
 export const createDocumentSchema = z.object({
   title: z.string().trim().min(1, 'Title cannot be empty').max(200).optional(),
   content: z.string().optional(),
+  icon: z.string().trim().min(1).max(16).optional(),
   template: z.enum(['blank', 'meeting-notes', 'project-spec']).optional(),
 });
 
