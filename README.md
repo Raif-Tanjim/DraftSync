@@ -1,89 +1,128 @@
 # DraftSync
 
-A lightweight, Linear/Outline-inspired collaborative document editor built with **Next.js (App Router, TypeScript)**, **Tailwind CSS**, **Prisma (SQLite locally / PostgreSQL-ready)**, and **Tiptap**.
+A fast, Linear/Outline-inspired collaborative rich-text document workspace built with **Next.js (App Router, TypeScript)**, **Tailwind CSS**, **Tiptap**, and **Prisma (PostgreSQL)**.
 
 ---
 
-## Architecture Overview
+## Key Features
 
-- **Frontend (`app/`, `components/`):**
-  - **Persistent Top Navbar (`components/TopNavbar.tsx`):** Displays the app brand and an interactive **User Switcher** backed by an `httpOnly` cookie (`ajaia_user_id`).
-  - **Dashboard (`app/page.tsx`, `components/DashboardClient.tsx`):** Provides one-click templates (*Blank Document*, *Meeting Notes*, *Project Spec*), drag-and-drop & button file import, instant client-side search, and clear separation between **Owned by Me** and **Shared with Me**.
-  - **Rich-Text Editor (`app/docs/[id]/page.tsx`, `components/DocumentEditorClient.tsx`):** Tiptap-powered editor with formatting toolbar, `/` slash command popup, inline `.txt`/`.md` insertion at cursor, 900ms debounced auto-save with optimistic concurrency (`409 Conflict` resolution), Markdown export (`turndown`), version history drawer (`components/HistoryDrawer.tsx`), sharing modal (`components/ShareModal.tsx`), and a live Outline & Stats sidebar.
-- **Backend (`app/api/`, `lib/`):**
-  - **Strict Server-Side Authorization (`lib/permissions.ts`):** Every `/api/documents` route verifies ownership or `DocumentShare` role (`OWNER`, `EDITOR`, `VIEWER`) on the server before reading or mutating data.
-  - **Validation (`lib/validation.ts`):** Zod schemas validate all JSON payloads.
-  - **Database (`prisma/schema.prisma`, `prisma/seed.ts`, `lib/seed-data.ts`):** SQLite (`file:./dev.db`) for zero-setup local development (with PostgreSQL compatibility for cloud deployments), `User`, `Document`, `DocumentShare`, and `DocumentVersion` models, plus an idempotent seed script and automatic fallback seeding when `User` is empty.
+### Rich-Text Editing & Writing Assistance
+- **Tiptap Editor:** Supports Headings (`H1`, `H2`), Bold, Italic, Underline, Bullet & Numbered Lists, Interactive Task Checklists (`[ ]`), Code Blocks, Blockquotes, and a **`/` Slash Command** menu.
+- **Floating BubbleMenu:** Highlight any passage to convert it into a checklist, make it concise, or attach an inline comment.
+- **Non-Destructive Auto-Correct (`Auto-Correct: ON / OFF`):** A ProseMirror `appendTransaction` plugin powered by `typo-js` (`en_US`) and contextual grammar rules (`go at` → `go to`, `should of` → `should have`, `a`/`an` agreement, duplicate word removal, sentence capitalization, and double-space collapse) that fixes typos in place without flattening headings, lists, or inline formatting. Persisted in `localStorage`.
+- **TL;DR & Key Takeaways:** One-click deterministic summary and action-item extraction in the right sidebar, with **"Insert TL;DR Banner into Doc"** for owners and editors.
 
----
+### Multi-Format Import & Export
+- **Import (up to 5 MB):** Upload or drag-and-drop directly on the Dashboard or insert at cursor inside the editor:
+  - `.txt` & `.md` (`marked` with HTML sanitization)
+  - `.docx` (Word documents via `mammoth`)
+  - `.pdf` (embedded text extraction via `unpdf`)
+  - `.png`, `.jpg`, `.jpeg`, `.webp` (local image OCR via `tesseract.js`)
+- **Save As / Export:** Download any document from the editor header as **Markdown (`.md`)**, **Word (`.docx`)**, or print-ready **PDF (`.pdf`)**.
 
-## Supported File Formats & Auto-Correct
+### Collaboration, Permissions & Version Control
+- **Live Presence & 2s Sync:** Overlapping viewer avatar pills with green online indicators and automatic 2-second remote content/attribution polling when idle.
+- **Optimistic Concurrency Guard:** Debounced auto-save (`900ms`) checks `expectedUpdatedAt` and surfaces a non-destructive `409 Conflict` banner (*Reload Latest* / *Overwrite Anyway*) if another user edited concurrently.
+- **Text-Anchored Review Comments:** Select text to highlight (`<mark>`) and anchor a comment thread; resolve, reopen, or delete threads directly from the right sidebar.
+- **Version History:** Save manual snapshots and restore any previous version with 1 click.
+- **Server-Side RBAC:** Every `/api/documents/**` route enforces `OWNER`, `EDITOR`, and `VIEWER` permissions (`403 Forbidden` for unauthorized reads/writes).
 
-- **Supported file types: `.txt`, `.md`, `.docx`, `.pdf` & images with text (`.png`, `.jpg`, `.jpeg`, `.webp` via OCR) — Max size: 5 MB**
-- **Markdown (`.md`)**: Parsed via `marked` with raw `<script>` tags escaped and unsafe inline handlers stripped.
-- **Plain Text (`.txt`)**: Wraps each line in `<p>` tags with HTML entities escaped.
-- **Word (`.docx`)**: Converted via `mammoth` into sanitized HTML preserving headings, lists, bold, and italic formatting.
-- **PDF (`.pdf`)**: Text extracted via `unpdf` into structured headings and paragraphs (returns a helpful `400` if the PDF has no embedded text, suggesting image OCR).
-- **Images (`.png`, `.jpg`, `.jpeg`, `.webp`)**: Scanned locally via `tesseract.js` (`eng`) OCR into an editable document with a `🖼️` icon (returns `400` if no readable text is detected).
-- **Export (`.md`, `.docx`, `.pdf`):** The **Save As / Export** menu in the editor header exports to GitHub-flavored Markdown (`turndown`), formatted Microsoft Word (`.docx` via `docx`), or clean print-ready PDF (`@media print` + `window.print()`).
-- **Dynamic Team Members:** Add new team accounts directly from the Top Navbar **User Switcher** (`+ Add Team Member`) or invite brand-new emails inline from the **Share Modal** (`POST /api/users`, `POST /api/documents/[id]/share`).
-- **Non-Destructive Auto-Correct (`Auto-Correct: ON / OFF`):** A ProseMirror `handleTextInput` plugin (`lib/tiptap-autocorrect.ts`) fixes common typos/contractions (`teh`→`the`, `recieve`→`receive`, `dont`→`don't`, `i`→`I`, etc.), capitalizes new sentences, and collapses double spaces in place—preserving all headings, lists, and inline marks—persisted in `localStorage`.
-
----
-
-## Seeded Team Accounts
-
-| Name | Email | Role / Title |
-| :--- | :--- | :--- |
-| **Alice Chen** | `alice@ajaia.internal` | Product Lead (Default active user) |
-| **Bob Rivera** | `bob@ajaia.internal` | AI Engineer |
-| **Priya Nair** | `charlie@ajaia.internal` | Solutions Architect |
-
-Starter documents seeded on an empty database:
-1. **Q4 Enterprise AI Roadmap** (Owned by Alice, shared with Bob as `EDITOR`)
-2. **HIPAA Deployment Checklist** (Owned by Alice, shared with Bob as `VIEWER`)
-3. **Agent Evaluation Notes** (Owned by Bob, unshared)
+### Workspace & Dynamic Team Accounts
+- **Workspace Views:** Collapsible sidebar with **All Documents**, **Starred**, **Shared with Me**, **Templates** (*Blank Document*, *Meeting Notes*, *Project Spec*), and **Trash** (soft-delete, restore, and permanent delete).
+- **Dynamic User Switcher & Sharing:** Pre-seeded with **Alice Chen** (`alice@ajaia.internal`), **Bob Rivera** (`bob@ajaia.internal`), and **Priya Nair** (`charlie@ajaia.internal`). Add new team members anytime via **+ Add Team Member** in the Top Navbar or invite brand-new emails inline inside the **Share Modal**.
 
 ---
 
-## Local Setup
+## Tech Stack
 
-1. **Install dependencies:**
+| Layer | Technology |
+| :--- | :--- |
+| **Framework** | Next.js 16 (App Router, TypeScript) |
+| **Styling** | Tailwind CSS v4, Lucide React |
+| **Editor** | Tiptap (`@tiptap/react`, `StarterKit`, `TaskList`, `TaskItem`, `Highlight`, `BubbleMenu`) |
+| **Spellcheck & Grammar** | `typo-js` (`en_US` dictionary) + ProseMirror `appendTransaction` |
+| **Database & ORM** | Prisma + PostgreSQL (Supabase-ready; `supabase_schema.sql` included) |
+| **File Import** | `marked`, `mammoth` (`.docx`), `unpdf` (`.pdf`), `tesseract.js` (OCR) |
+| **File Export** | `turndown` (`.md`), `docx` (`.docx`), `@media print` (`.pdf`) |
+| **Validation & Tests** | Zod, Vitest |
+
+---
+
+## Getting Started Locally
+
+1. **Clone the repository:**
    ```bash
-   npm install --legacy-peer-deps
+   git clone https://github.com/Raif-Tanjim/draftsync.git
+   cd draftsync
    ```
 
-2. **Configure environment variables (zero-setup SQLite):**
-   Copy `.env.example` to `.env` (already pre-configured for local SQLite):
+2. **Install dependencies:**
    ```bash
-   DATABASE_URL="file:./dev.db"
+   npm install
    ```
 
-3. **Push schema & seed the SQLite database:**
+3. **Configure environment variables:**
+   Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL connection string (e.g., Supabase or local Postgres):
+   ```bash
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE?schema=public"
+   ```
+
+4. **Generate Prisma Client & push the schema:**
    ```bash
    npx prisma generate
    npx prisma db push
-   npx prisma db seed
    ```
-   *(Note: If the `User` table is empty on first request, the app also auto-seeds on initial load.)*
+   *(If deploying to Supabase, you can alternatively paste `supabase_schema.sql` into the Supabase SQL Editor. The app automatically seeds the 3 starter accounts and 3 starter documents on first load if the `User` table is empty.)*
 
-4. **Start the development server:**
+5. **Start the development server:**
    ```bash
    npm run dev
    ```
    Open [http://localhost:3000](http://localhost:3000).
 
-### Switching Back to PostgreSQL for Cloud Deployments
-1. In `prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`.
-2. Set `DATABASE_URL` to your cloud PostgreSQL connection string.
-3. Run `npx prisma generate && npx prisma db push && npx prisma db seed`.
+6. **Run automated tests:**
+   ```bash
+   npm test
+   ```
 
 ---
 
-## Running Tests
+## Project Structure
 
-Automated tests are written with **Vitest** in [`tests/documents.test.ts`](tests/documents.test.ts), covering document persistence & version history, server-side authorization & sharing (`403` enforcement), and file import validation & Markdown-to-HTML conversion.
-
-```bash
-npm test
+```text
+├── app/
+│   ├── api/
+│   │   ├── ai/assist/               # Concise rewrite & checklist conversion
+│   │   ├── auth/switch/             # httpOnly cookie account switcher
+│   │   ├── documents/               # CRUD, import, share, versions, comments, presence, live, summarize
+│   │   └── users/                   # Dynamic team member listing & creation
+│   ├── docs/[id]/page.tsx           # Document editor route
+│   ├── layout.tsx                   # Persistent TopNavbar & root layout
+│   └── page.tsx                     # Dashboard route
+├── components/
+│   ├── DashboardClient.tsx          # Sidebar navigation, templates, search, import, trash
+│   ├── DocumentEditorClient.tsx     # Tiptap editor, BubbleMenu, Auto-Correct toggle, Export menu
+│   ├── HistoryDrawer.tsx            # Version history & 1-click restore
+│   ├── IconPickerPopover.tsx        # Quick emoji icon selector
+│   ├── RelativeTime.tsx             # Live 5s relative attribution timestamps
+│   ├── ShareModal.tsx               # Existing member & inline email sharing
+│   ├── TopNavbar.tsx                # App bar & User Switcher (+ Add Team Member)
+│   └── UserAvatar.tsx               # Initials avatar badge
+├── lib/
+│   ├── auth.ts                      # Cookie-based active user resolution
+│   ├── autocorrect.ts               # typo-js en_US dictionary & contextual grammar rules
+│   ├── export-doc.ts                # .md & .docx export builders
+│   ├── file-import.ts               # .txt, .md, .docx, .pdf & OCR image extractors
+│   ├── permissions.ts               # Server-side OWNER / EDITOR / VIEWER RBAC
+│   ├── presence.ts                  # In-memory 10s TTL active viewer tracking
+│   ├── prisma.ts                    # PrismaClient singleton
+│   ├── seed-data.ts                 # Idempotent starter users, docs & comments
+│   ├── summarize.ts                 # Keyless TL;DR & action-item extraction
+│   ├── tiptap-autocorrect.ts        # ProseMirror appendTransaction plugin
+│   └── validation.ts                # Zod request schemas
+├── prisma/
+│   ├── schema.prisma                # PostgreSQL data model
+│   └── seed.ts                      # CLI seed entrypoint
+└── tests/
+    └── documents.test.ts            # Vitest suite (11 tests)
 ```
