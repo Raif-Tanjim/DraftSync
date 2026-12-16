@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String            @id
+  name            String
+  email           String            @unique
+  avatarColor     String
+  ownedDocuments  Document[]        @relation("DocumentOwner")
+  editedDocuments Document[]        @relation("DocumentLastEditor")
+  sharedDocuments DocumentShare[]
+  savedVersions   DocumentVersion[]
+  comments        DocumentComment[]
+}
+
+model Document {
+  id             String            @id @default(cuid())
+  title          String
+  content        String            @default("")
+  icon           String            @default("📄")
+  starred        Boolean           @default(false)
+  deletedAt      DateTime?
+  ownerId        String
+  lastEditedById String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  owner        User              @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  lastEditedBy User?             @relation("DocumentLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
+  shares       DocumentShare[]
+  versions     DocumentVersion[]
+  comments     DocumentComment[]
+
+  @@index([ownerId])
+  @@index([updatedAt])
+}
+
+model DocumentShare {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String
+  role       String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+  @@index([userId])
+}
+
+model DocumentVersion {
+  id         String   @id @default(cuid())
+  documentId String
+  title      String
+  content    String
+  savedById  String
+  createdAt  DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  savedBy  User     @relation(fields: [savedById], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+}
+
+model DocumentComment {
+  id           String   @id @default(cuid())
+  documentId   String
+  authorId     String
+  body         String
+  selectedText String?
+  resolved     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+}

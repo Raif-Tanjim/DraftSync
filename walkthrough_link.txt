@@ -1,0 +1,2 @@
+Live Vercel URL: [PASTE_LIVE_VERCEL_URL_HERE]
+Loom Walkthrough Video: [PASTE_LOOM_VIDEO_URL_HERE]
